@@ -8,8 +8,21 @@ const CACHE_NAME = "dtek-schedule-cache";
 const crypto = require("crypto");
 const { getStore, connectLambda } = require("@netlify/blobs");
 
+function getKyivDate() {
+   const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Europe/Kyiv",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+   }).formatToParts(new Date());
+
+   const get = (type) => parts.find((p) => p.type === type).value;
+
+   return `${get("year")}-${get("month")}-${get("day")}`;
+}
+
 function getCacheKey(city, street, house) {
-   const address = `${city}|${street}|${house}`;
+   const address = `${city}|${street}|${house}|${date}`;
 
    return crypto.createHash("sha256").update(address).digest("hex");
 }
@@ -214,14 +227,14 @@ exports.handler = async function (event) {
          });
       }
 
-      cacheKey = getCacheKey(city, street, house);
+      cacheKey = getCacheKey(city, street, house, getKyivDate());
       cached = await getCachedSchedule(cacheKey);
 
       if (cached?.data && cached.cachedAt) {
          const cacheAge = Date.now() - cached.cachedAt;
 
-         if (cacheAge <= CACHE_MAX_AGE) {
-            console.log(`cached schedule (${Math.round(cacheAge / 60000)} min ago)`);
+         if (cacheAge <= CACHE_TTL) {
+            console.log(`fresh cache (${Math.round(cacheAge / 60000)} min ago)`);
 
             return jsonResponse(200, {
                ...cached.data,
@@ -426,19 +439,21 @@ exports.handler = async function (event) {
       if (cached?.data && cached.cachedAt) {
          const cacheAge = Date.now() - cached.cachedAt;
 
-         console.log(`cached schedule (${Math.round(cacheAge / 60000)} min ago)`);
+         if (cacheAge <= CACHE_MAX_AGE) {
+            console.log(`weak cache (${Math.round(cacheAge / 60000)} min ago)`);
 
-         return jsonResponse(200, {
-            ...cached.data,
+            return jsonResponse(200, {
+               ...cached.data,
 
-            _cache: {
-               cached: true,
-               stale: true,
-               ageMs: cacheAge,
-               savedAt: cached.cachedAt,
-               refreshError: error.message,
-            },
-         });
+               _cache: {
+                  cached: true,
+                  stale: true,
+                  ageMs: cacheAge,
+                  savedAt: cached.cachedAt,
+                  refreshError: error.message,
+               },
+            });
+         }
       }
 
       return jsonResponse(500, {
