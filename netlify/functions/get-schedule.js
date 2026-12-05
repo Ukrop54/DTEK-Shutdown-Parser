@@ -21,7 +21,7 @@ function getKyivDate() {
    return `${get("year")}-${get("month")}-${get("day")}`;
 }
 
-function getCacheKey(city, street, house) {
+function getCacheKey(city, street, house, date) {
    const address = `${city}|${street}|${house}|${date}`;
 
    return crypto.createHash("sha256").update(address).digest("hex");
@@ -241,10 +241,9 @@ exports.handler = async function (event) {
 
                _cache: {
                   cached: true,
-                  stale: true,
+                  stale: false,
                   ageMs: cacheAge,
                   savedAt: cached.cachedAt,
-                  refreshError: error.message,
                },
             });
          }
