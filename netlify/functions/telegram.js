@@ -213,14 +213,15 @@ async function updateDtekSchedule() {
    } else if (currstatusraw === "second") {
       currstatus = curr.minute < 30 ? "есть" : "нет";
    } else {
-      currstatus = statusNames[currstatusraw].toLowerCase();
+      currstatus = statusNames[currstatusraw].toLowerCase() || "нет данных";
    }
+   const currlight = currstatus == "есть" ? `свет <b>${currstatus}</b>` : currstatus == "нет" ? `света <b>${currstatus}</b>` : "нет данных по свету";
 
    const cacheWarning = data._cache?.stale ? `\nПоследнее обновление кэша: ${Math.round(data._cache.ageMs / 60000)} мин. назад` : "";
 
    const statusText =
       `Статус отключений на ${weekday}, ${formattedDate}\n\n` +
-      `Сейчас свет <b>${currstatus}</b>\n` +
+      `Сейчас ${currlight}\n` +
       nextorcurrent +
       `\nВсего без света: <b>${hours} ч. ${minutes} мин.</b>\n\n` +
       `Отключения:\n${periodsText}\n\n` +
