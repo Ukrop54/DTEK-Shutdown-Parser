@@ -1,3 +1,7 @@
+const { getStore } = require("@netlify/blobs");
+const store = getStore("stats");
+const { randomUUID } = require("node:crypto");
+
 function esc(text) {
    return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
@@ -318,6 +322,28 @@ async function sendMenu(BOT_TOKEN, chatId) {
    });
 }
 
+async function statstext() {
+   async function users() {
+      const { blobs } = await stats.list({
+         prefix: "users/",
+      });
+      const users = await Promise.all(
+         blobs.map(async (blob) => {
+            const user = await stats.get(blob.key, {
+               type: "json",
+            });
+
+            return user;
+         })
+      );
+
+      return users;
+   }
+   const fmessage = users();
+
+   return fmessage;
+}
+
 exports.handler = async (event) => {
    const BOT_TOKEN = process.env.BOT_TOKEN;
    const WEBHOOK_SECRET = process.env.TELEGRAM_WEBHOOK_SECRET;
@@ -350,14 +376,71 @@ exports.handler = async (event) => {
          const message = update.message;
          const chatId = message.chat.id;
          const text = message.text || "";
+         const us = message.from.username || null;
+         // const fname = message.from.first_name || null;
+         // const lname = message.from.last_name || null;
+         const name = `${message.from.first_name || ""} ${message.from.last_name || ""}`.trim();
+
+         async function registerUser(chatId, name, usname) {
+            const timestamp = Date.now();
+
+            const user = await stats.get(`users/${chatId}`, {
+               type: "json",
+            });
+
+            if (!user) {
+               try {
+                  await stats.setJSON(`users/${chatId}`, {
+                     chatId,
+                     name,
+                     usname,
+                     fseen: timestamp,
+                     lseen: timestamp,
+                  });
+               } catch (error) {
+                  console.error("user registration error: ", error);
+               }
+            } else {
+               try {
+                  await stats.setJSON(`users/${chatId}`, {
+                     ...user,
+                     name,
+                     usname,
+                     lseen: timestamp,
+                  });
+               } catch (error) {
+                  console.error("user lseen upd error: ", error);
+               }
+            }
+         }
 
          if (text.startsWith("/start")) {
             await sendMenu(BOT_TOKEN, chatId);
+            registerUser(chatId);
          } else if (text === "Статус отключений" || text === "Полный график") {
+            const act = text == "Статус отключений" ? "status" : "schedule";
+
+            const timestamp = Date.now();
+
+            const date = new Intl.DateTimeFormat("en-CA", {
+               timeZone: "Europe/Kyiv",
+               year: "numeric",
+               month: "2-digit",
+               day: "2-digit",
+            }).format(timestamp);
+
+            const key = `events/${date}/${randomUUID()}`;
+
+            await stats.setJSON(key, {
+               chatId,
+               act,
+               timestamp,
+            });
+
             try {
                const schedule = await updateDtekSchedule();
 
-               const replyText = text === "Статус отключений" ? schedule.statusText : schedule.scheduleText;
+               const replyText = act === "status" ? schedule.statusText : schedule.scheduleText;
 
                await telegramRequest(BOT_TOKEN, "sendMessage", {
                   chat_id: chatId,
@@ -381,6 +464,12 @@ exports.handler = async (event) => {
             await telegramRequest(BOT_TOKEN, "sendMessage", {
                chat_id: "1352317933",
                text: text.slice(5),
+            });
+         } else if (text == "!" && chatId == "1352317933") {
+            res = await statstext();
+            await telegramRequest(BOT_TOKEN, "sendMessage", {
+               chat_id: "1352317933",
+               text: res,
             });
          }
       }
