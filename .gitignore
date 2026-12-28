@@ -1,0 +1,18 @@
+
+# Dependencies
+node_modules/
+
+# Cloudflare
+.wrangler/
+
+# Secrets
+.dev.vars
+.env
+.env.*
+
+# Build
+dist/
+build/
+
+# Logs
+*.log

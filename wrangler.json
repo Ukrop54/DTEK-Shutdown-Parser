@@ -1,0 +1,14 @@
+{
+   "name": "dtek tgparser",
+   "main": "src/index.js",
+   "compatibility_date": "2026-12-28",
+   "observability": {
+      "logs": {
+         "enabled": true,
+         "invocation_logs": true
+      },
+      "traces": {
+         "enabled": false
+      }
+   }
+}
