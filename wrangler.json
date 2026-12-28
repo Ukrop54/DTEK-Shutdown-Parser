@@ -1,7 +1,13 @@
 {
-   "name": "dtek tgparser",
+   "name": "dtek-tgparser",
    "main": "src/index.js",
-   "compatibility_date": "2026-12-28",
+   "compatibility_date": "2026-12-24",
+
+   "assets": {
+      "directory": "./public",
+      "binding": "ASSETS"
+   },
+
    "observability": {
       "logs": {
          "enabled": true,
@@ -10,5 +16,15 @@
       "traces": {
          "enabled": false
       }
-   }
+   },
+   "kv_namespaces": [
+      {
+         "binding": "BOT_STATS",
+         "id": "72bcd76c1f86412a97ed29eba3dd79c0"
+      },
+      {
+         "binding": "DTEK_CACHE",
+         "id": "db7e7b3b91b6417f860169882a68a6ec"
+      }
+   ]
 }
