@@ -267,6 +267,28 @@ async function updateDtekSchedule(env) {
    };
 }
 
+async function dateinfos() {
+   const now = Date.now(); //ms
+   const currdate = new Date(); //date
+   const currukrdate = currdate.get;
+   const bdayraw = new Date(now.getFullYear(), 0, 25);
+   const us = new Date(2026, 7, 10, 20, 40, 0, 0);
+
+   const bday = currdate > bdayraw ? new Date(new Date(bdayraw).setFullYear(bdayraw.getFullYear() + 1)) : new Date(bdayraw);
+   const todr = ~~((bday.getTime() - now) / 1000 / 60 / 60 / 24);
+   const together = ~~((now - us.getTime()) / 1000 / 60 / 60 / 24);
+
+   // const itodr = now.getFullYear() ==  now.getDate() == bday.getDate() ? "С ДНЕМ РОЖДЕНИЯ 🥳" : now.getDate() > bday.getDate() ? ""
+
+   // const now = now.getMonth() >=2 && now.getMonth() <= 10 ? new Date(`${Date.UTC().getFullYear()}-01-25T00:00:00+02:00`) : new Date(`${Date.now().getFullYear()}-01-25T00:00:00+03:00`);
+   // const ms = date.getTime();
+
+   // const currttable = now.getMonth() > 0 && now.getDate() > 25 ? now.getFullYear() + 1 : now.getFullYear();
+   // const bday = new Date(currttable, 0, 25, 0, 0, 0, 0);
+
+   return { todr, together };
+}
+
 async function telegramRequest(BOT_TOKEN, method, data) {
    const response = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/${method}`, {
       method: "POST",
@@ -353,23 +375,19 @@ export async function handleTelegram(request, env) {
          const act = text === "Статус отключений" ? "status" : "schedule";
 
          try {
-            console.time("dtek");
-
             const schedule = await updateDtekSchedule(env);
+            const dis = await dateinfos();
 
-            console.timeEnd("dtek");
-
-            const replyText = act === "status" ? schedule.statusText : schedule.scheduleText;
-
-            console.time("tg");
+            let replyText = act === "status" ? schedule.statusText : schedule.scheduleText;
+            if (chatId == "6351924630" || (chatId == "1352317933" && act == "status")) {
+               replyText += `\n До дэрэ: ${dis.todr}д. | Вместе: ${dis.together}д.`;
+            }
 
             await telegramRequest(env.BOT_TOKEN, "sendMessage", {
                chat_id: chatId,
                text: replyText,
                parse_mode: "HTML",
             });
-
-            console.timeEnd("tg");
          } catch (error) {
             console.error("Ошибка получения расписания:", error);
 
