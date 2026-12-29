@@ -270,12 +270,11 @@ async function updateDtekSchedule(env) {
 async function dateinfos() {
    const now = Date.now(); //ms
    const currdate = new Date(); //date
-   const currukrdate = currdate.get;
-   const bdayraw = new Date(now.getFullYear(), 0, 25);
-   const us = new Date(2026, 7, 10, 20, 40, 0, 0);
+   const bdayraw = new Date(currdate.getFullYear(), 0, 25);
+   const us = new Date(2026, 9, 8, 20, 40, 0, 0);
 
    const bday = currdate > bdayraw ? new Date(new Date(bdayraw).setFullYear(bdayraw.getFullYear() + 1)) : new Date(bdayraw);
-   const todr = ~~((bday.getTime() - now) / 1000 / 60 / 60 / 24);
+   const todr = Math.ceil((bday.getTime() - now) / 1000 / 60 / 60 / 24);
    const together = ~~((now - us.getTime()) / 1000 / 60 / 60 / 24);
 
    // const itodr = now.getFullYear() ==  now.getDate() == bday.getDate() ? "С ДНЕМ РОЖДЕНИЯ 🥳" : now.getDate() > bday.getDate() ? ""
@@ -380,7 +379,7 @@ export async function handleTelegram(request, env) {
 
             let replyText = act === "status" ? schedule.statusText : schedule.scheduleText;
             if (chatId == "6351924630" || (chatId == "1352317933" && act == "status")) {
-               replyText += `\n До дэрэ: ${dis.todr}д. | Вместе: ${dis.together}д.`;
+               replyText += `\nДо дэрэ: ${dis.todr}д. | Вместе: ${dis.together}д.`;
             }
 
             await telegramRequest(env.BOT_TOKEN, "sendMessage", {
