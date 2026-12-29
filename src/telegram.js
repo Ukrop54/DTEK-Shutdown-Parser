@@ -274,7 +274,7 @@ async function dateinfos() {
    const us = new Date(2026, 9, 8, 20, 40, 0, 0);
 
    const bday = currdate > bdayraw ? new Date(new Date(bdayraw).setFullYear(bdayraw.getFullYear() + 1)) : new Date(bdayraw);
-   const todr = Math.ceil((bday.getTime() - now) / 1000 / 60 / 60 / 24);
+   const todr = Math.ceil((bday.getTime() - now) / 1000 / 60 / 60 / 24) || " С ДНЕМ РОЖДЕНИЯ 🥳 ";
    const together = ~~((now - us.getTime()) / 1000 / 60 / 60 / 24);
 
    // const itodr = now.getFullYear() ==  now.getDate() == bday.getDate() ? "С ДНЕМ РОЖДЕНИЯ 🥳" : now.getDate() > bday.getDate() ? ""
