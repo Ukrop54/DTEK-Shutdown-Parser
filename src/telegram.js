@@ -22,26 +22,32 @@ const statusNames = {
 };
 
 async function updateSchedule(env) {
-   let response, data;
+   let data;
+   let source = "Hromadske";
 
    try {
       data = await getHromadske();
 
       if (!data.success) {
-         throw new Error(data.error || "hromadske parsing error");
+         throw new Error(data.error || "Hromadske parsing error");
       }
    } catch (error) {
       console.error(`Hromadske parsing error: ${error.message}`);
+      source = "DTEK";
 
       const request = new Request("https://worker.local/api/DTEK-parsing", {
          method: "POST",
          headers: {
             "Content-Type": "application/json",
          },
-         body: JSON.stringify({ city: DTEK_CONFIG.city, street: DTEK_CONFIG.street, house: DTEK_CONFIG.house }),
+         body: JSON.stringify({
+            city: DTEK_CONFIG.city,
+            street: DTEK_CONFIG.street,
+            house: DTEK_CONFIG.house,
+         }),
       });
 
-      response = await getDTEK(request, env);
+      const response = await getDTEK(request, env);
       data = await response.json();
 
       if (!response.ok || !data.success) {
@@ -84,10 +90,6 @@ async function updateSchedule(env) {
 
    const currentMinutes = curr.hour * 60 + curr.minute;
 
-   const currstatusraw = data.fact.schedule?.[String(curr.hour + 1)];
-
-   let currstatus = "";
-
    function timeToMinutes(time) {
       const [h, m] = time.split(":").map(Number);
       return h * 60 + m;
@@ -100,38 +102,64 @@ async function updateSchedule(env) {
       return `${String(hours).padStart(2, "0")}:${String(mins).padStart(2, "0")}`;
    }
 
-   const rows = [];
-   const outageIntervals = [];
+   let rows = [];
 
-   for (let hour = 1; hour <= 24; hour++) {
-      const key = String(hour);
-
-      const status = data.fact.schedule?.[key];
-      const time = data.timeZone?.[key];
-
-      if (!time) continue;
-
-      const start = timeToMinutes(time[1]);
-      const end = start + 60;
-
-      if (status === "no") {
-         outageIntervals.push({ start, end });
-      } else if (status === "first") {
-         outageIntervals.push({
-            start,
-            end: start + 30,
-         });
-      } else if (status === "second") {
-         outageIntervals.push({
-            start: start + 30,
-            end,
-         });
+   if (source === "Hromadske") {
+      if (!Array.isArray(data.fact.schedule) || data.fact.schedule.length !== 24) {
+         throw new Error("Некорректный формат расписания Hromadske");
       }
 
-      rows.push({
-         time: `${time[1]}–${time[2]}`,
-         status: statusNames[status] || status || "Нет данных",
+      rows = data.fact.schedule.map((status, index) => {
+         const start = index * 60;
+         const end = start + 60;
+
+         return {
+            start,
+            end,
+            time: `${minutesToTime(start)}–${minutesToTime(end)}`,
+            status,
+         };
       });
+   } else {
+      for (let hour = 1; hour <= 24; hour++) {
+         const key = String(hour);
+         const status = data.fact.schedule?.[key];
+         const time = data.timeZone?.[key];
+
+         if (!time) continue;
+
+         const start = timeToMinutes(time[1]);
+
+         rows.push({
+            start,
+            end: start + 60,
+            time: `${time[1]}–${time[2]}`,
+            status,
+         });
+      }
+   }
+
+   const currstatusraw = rows.find((row) => currentMinutes >= row.start && currentMinutes < row.end)?.status;
+
+   const outageIntervals = [];
+
+   for (const row of rows) {
+      if (row.status === "no") {
+         outageIntervals.push({
+            start: row.start,
+            end: row.end,
+         });
+      } else if (row.status === "first") {
+         outageIntervals.push({
+            start: row.start,
+            end: row.start + 30,
+         });
+      } else if (row.status === "second") {
+         outageIntervals.push({
+            start: row.start + 30,
+            end: row.end,
+         });
+      }
    }
 
    const outagePeriods = [];
@@ -161,6 +189,7 @@ async function updateSchedule(env) {
    function hmformatting(a) {
       const h = Math.floor(a / 60);
       const m = a % 60;
+
       return { h, m };
    }
 
@@ -176,11 +205,13 @@ async function updateSchedule(env) {
    const nextsdPeriod = outagePeriods.find((period) => period.start > currentMinutes);
 
    let nextorcurrent = "Следующего отключения не ожидается";
+
    const currperiod = outagePeriods.find((period) => currentMinutes >= period.start && currentMinutes < period.end);
 
    if (currperiod) {
       const currSDduration = currentMinutes - currperiod.start;
       const { h, m } = hmformatting(currSDduration);
+
       nextorcurrent = `Света нет на протяжении: <b>${hmTextFormat(h, m)}</b>`;
    } else if (nextsdPeriod) {
       const waitm = nextsdPeriod.start - currentMinutes;
@@ -219,6 +250,8 @@ async function updateSchedule(env) {
          .join("\n");
    }
 
+   let currstatus = "";
+
    if (currstatusraw === "first") {
       currstatus = curr.minute < 30 ? "нет" : "есть";
    } else if (currstatusraw === "second") {
@@ -226,9 +259,13 @@ async function updateSchedule(env) {
    } else {
       currstatus = (statusNames[currstatusraw] || "нет данных").toLowerCase();
    }
-   const currlight = currstatus == "есть" ? `свет <b>${currstatus}</b>` : currstatus == "нет" ? `света <b>${currstatus}</b>` : "нет данных по свету";
+
+   const currlight =
+      currstatus === "есть" ? `свет <b>${currstatus}</b>` : currstatus === "нет" ? `света <b>${currstatus}</b>` : "нет данных по свету";
 
    const cacheWarning = data._cache?.stale ? `\nПоследнее обновление кэша: ${Math.round(data._cache.ageMs / 60000)} мин. назад` : "";
+
+   const updateInfo = data.updates?.fact ? `Последнее обновление: ${esc(data.updates.fact)}` : `Источник: ${source}`;
 
    const statusText =
       `Статус отключений на ${weekday}, ${formattedDate}\n\n` +
@@ -236,38 +273,32 @@ async function updateSchedule(env) {
       nextorcurrent +
       `\nВсего без света: <b>${hours} ч. ${minutes} мин.</b>\n\n` +
       `Отключения:\n${periodsText}\n\n` +
-      `Последнее обновление: ${esc(data.updates.fact)}` +
+      updateInfo +
       cacheWarning;
+
+   const addressText = source === "Hromadske" ? "" : `Адрес: ${esc(data.address.city)}, ${esc(data.address.street)}, ${esc(data.address.house)}\n`;
+
+   const queueName = data.queue?.name || "Очередь не указана";
 
    const scheduleText =
       `График на ${weekday}, ${formattedDate}\n` +
-      `Адрес: ${esc(data.address.city)}, ${esc(data.address.street)}, ${esc(data.address.house)}\n` +
-      `(${esc(data.queue.name)})\n\n` +
-      // rows.map((row) => `${row.time} — ${row.status}`).join("\n") +
+      addressText +
+      `(${esc(queueName)})\n\n` +
       rows
          .map((row) => {
-            const [start, end] = row.time.split("–").map((t) => t.trim());
-
-            // const toMinutes = (time) => {
-            //    const [h, m] = time.split(":").map(Number);
-            //    return h * 60 + m;
-            // };
-
-            const startMinutes = timeToMinutes(start);
-            const endMinutes = end === "00:00" ? 1440 : timeToMinutes(end);
-
             let formattedTime = row.time;
 
-            if (currentMinutes >= startMinutes && currentMinutes < endMinutes) {
+            if (currentMinutes >= row.start && currentMinutes < row.end) {
                formattedTime = `<b>${row.time}</b>`;
-            } else if (currentMinutes >= endMinutes) {
+            } else if (currentMinutes >= row.end) {
                formattedTime = `<s>${row.time}</s>`;
             }
 
-            return `${formattedTime} — ${row.status}`;
+            return `${formattedTime} — ${statusNames[row.status] || row.status || "Нет данных"}`;
          })
          .join("\n") +
-      `\n\nПоследнее обновление: ${esc(data.updates.fact)}` +
+      `\n\n` +
+      updateInfo +
       cacheWarning;
 
    return {

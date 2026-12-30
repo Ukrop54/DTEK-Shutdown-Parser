@@ -108,6 +108,11 @@ export async function getHromadske() {
 
    return {
       success: true,
+      address: {
+         city: "с-ще Мигаєве",
+         street: "вул. Молодіжна",
+         house: "2",
+      },
 
       queue: {
          code: HROMADSKE_QUEUE,
