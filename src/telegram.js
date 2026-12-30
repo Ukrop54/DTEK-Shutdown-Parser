@@ -1,4 +1,5 @@
-import { getSchedule } from "./get-schedule.js";
+import { getDTEK } from "./DTEK-parsing.js";
+import { getHromadske } from "./hromadske-parsing.js";
 
 function esc(text) {
    return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -20,24 +21,32 @@ const statusNames = {
    msecond: "Возможно отключение вторые 30 минут",
 };
 
-async function updateDtekSchedule(env) {
-   const request = new Request("https://worker.local/api/get-schedule", {
-      method: "POST",
-      headers: {
-         "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-         city: DTEK_CONFIG.city,
-         street: DTEK_CONFIG.street,
-         house: DTEK_CONFIG.house,
-      }),
-   });
+async function updateSchedule(env) {
+   let response, data;
 
-   const response = await getSchedule(request, env);
-   const data = await response.json();
+   try {
+      data = await getHromadske();
 
-   if (!response.ok || !data.success) {
-      throw new Error(data.error || `HTTP ${response.status}`);
+      if (!data.success) {
+         throw new Error(data.error || "hromadske parsing error");
+      }
+   } catch (error) {
+      console.error(`Hromadske parsing error: ${error.message}`);
+
+      const request = new Request("https://worker.local/api/DTEK-parsing", {
+         method: "POST",
+         headers: {
+            "Content-Type": "application/json",
+         },
+         body: JSON.stringify({ city: DTEK_CONFIG.city, street: DTEK_CONFIG.street, house: DTEK_CONFIG.house }),
+      });
+
+      response = await getDTEK(request, env);
+      data = await response.json();
+
+      if (!response.ok || !data.success) {
+         throw new Error(data.error || `HTTP ${response.status}`);
+      }
    }
 
    const date = new Date(data.fact.date * 1000);
@@ -374,7 +383,7 @@ export async function handleTelegram(request, env) {
          const act = text === "Статус отключений" ? "status" : "schedule";
 
          try {
-            const schedule = await updateDtekSchedule(env);
+            const schedule = await updateSchedule(env);
             const dis = await dateinfos();
 
             let replyText = act === "status" ? schedule.statusText : schedule.scheduleText;

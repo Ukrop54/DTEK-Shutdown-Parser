@@ -239,7 +239,7 @@ function jsonResponse(status, data) {
    });
 }
 
-export async function getSchedule(request, env) {
+export async function getDTEK(request, env) {
    if (request.method !== "POST") {
       return jsonResponse(405, {
          success: false,
