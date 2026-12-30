@@ -265,18 +265,18 @@ async function updateSchedule(env) {
 
    const cacheWarning = data._cache?.stale ? `\nПоследнее обновление кэша: ${Math.round(data._cache.ageMs / 60000)} мин. назад` : "";
 
-   const updateInfo = data.updates?.fact ? `Последнее обновление: ${esc(data.updates.fact)}` : `Источник: ${source}`;
+   const updateInfo = data.updates?.fact ? `Последнее обновление: ${esc(data.updates.fact)}` : ``;
 
    const statusText =
       `Статус отключений на ${weekday}, ${formattedDate}\n\n` +
-      `Сейчас ${currlight}\n` +
-      nextorcurrent +
-      `\nВсего без света: <b>${hours} ч. ${minutes} мин.</b>\n\n` +
-      `Отключения:\n${periodsText}\n\n` +
-      updateInfo +
-      cacheWarning;
+         `Сейчас ${currlight}\n` +
+         nextorcurrent +
+         `\nВсего без света: <b>${hours} ч. ${minutes} мин.</b>\n\n` +
+         `Отключения:\n${periodsText}\n\n` +
+         updateInfo || "" + cacheWarning;
 
    const addressText = source === "Hromadske" ? "" : `Адрес: ${esc(data.address.city)}, ${esc(data.address.street)}, ${esc(data.address.house)}\n`;
+   console.log("curr source: " + source);
 
    const queueName = data.queue?.name || "Очередь не указана";
 
